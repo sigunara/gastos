@@ -41,6 +41,7 @@ h1{font-size:20px;font-weight:800;margin:0;text-transform:uppercase;letter-spaci
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;border-radius:4px;padding:2px 7px;white-space:nowrap}
 .chip.tarjeta{background:#E4EBC0;color:var(--verde)}
 .chip.transferencia{background:var(--surface-2);color:var(--ink-2)}
+.chip.contado{background:#FFF2CC;color:#6B4E00}
 .chip.pend{background:var(--warn-soft);color:var(--warn)}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
 .chip.na{background:var(--alta-soft);color:var(--alta)}
@@ -73,7 +74,7 @@ select.mini{padding:3px 4px;font-size:12px;border:1px solid var(--line);border-r
 </div></header>
 <main class="wrap" id="main"></main>
 <div id="toast" hidden></div>
-<div id="modalComprobante" class="scrim" hidden><div class="panel"><button class="btn sm" id="cerrarComprobante">Cerrar</button><div id="comprobanteBody"></div></div></div><div id="modalNuevoGasto" class="scrim" hidden><div class="panel"><button class="btn sm" id="cerrarNuevoGasto">Cerrar</button><h2>Nuevo gasto</h2><label style="display:block;margin:10px 0 4px;font-weight:700">Fecha</label><input type="date" id="ngFecha" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Emisor</label><input type="text" id="ngEmisor" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Categoria</label><input type="text" id="ngCategoria" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Total</label><input type="number" id="ngTotal" step="0.01" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Medio de pago</label><select id="ngTipoDebito" style="width:100%;padding:8px"><option value="">(sin definir)</option><option value="Transferencia">Transferencia</option><option value="Tarjeta precargada">Tarjeta precargada</option></select><label style="display:block;margin:10px 0 4px;font-weight:700">Tipo de comprobante</label><select id="ngTipoComprobante" style="width:100%;padding:8px"><option value="">(sin clasificar)</option><option value="Factura A">Factura A</option><option value="Factura B">Factura B</option><option value="Factura C">Factura C</option><option value="Ticket comun">Ticket comun</option><option value="Sin comprobante autorizado por comision">Sin comprobante autorizado por comision</option></select><label style="display:block;margin:10px 0 4px;font-weight:700">Comprobante (opcional)</label><input type="file" id="ngArchivo" accept="image/*,.pdf"><p style="margin-top:14px"><button class="btn primary" id="guardarNuevoGasto">Guardar</button></p></div></div><div id="modalComentarios" class="scrim" hidden><div class="panel"><button class="btn sm" id="cerrarComentarios">Cerrar</button><h2>Comentarios</h2><div id="comentariosBody"></div><textarea id="nuevoComentarioTexto" placeholder="Escribir un comentario..." style="width:100%;margin-top:10px;min-height:60px"></textarea><p style="margin-top:10px"><button class="btn primary" id="guardarComentario">Agregar comentario</button></p></div></div>
+<div id="modalComprobante" class="scrim" hidden><div class="panel"><button class="btn sm" id="cerrarComprobante">Cerrar</button><div id="comprobanteBody"></div></div></div><div id="modalNuevoGasto" class="scrim" hidden><div class="panel"><button class="btn sm" id="cerrarNuevoGasto">Cerrar</button><h2>Nuevo gasto</h2><label style="display:block;margin:10px 0 4px;font-weight:700">Fecha</label><input type="date" id="ngFecha" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Emisor</label><input type="text" id="ngEmisor" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Categoria</label><select id="ngCategoria" style="width:100%;padding:8px"><option value="">(sin categoria)</option><option value="Alojamiento">Alojamiento</option><option value="Comidas">Comidas</option><option value="Gastos administrativos">Gastos administrativos</option><option value="Honorarios profesionales">Honorarios profesionales</option><option value="Posicionamiento sindical">Posicionamiento sindical</option><option value="Transporte y viaticos">Transporte y viaticos</option><option value="Otros">Otros</option></select><label style="display:block;margin:10px 0 4px;font-weight:700">Total</label><input type="number" id="ngTotal" step="0.01" style="width:100%;padding:8px"><label style="display:block;margin:10px 0 4px;font-weight:700">Medio de pago</label><select id="ngTipoDebito" style="width:100%;padding:8px"><option value="">(sin definir)</option><option value="Transferencia">Transferencia</option><option value="Tarjeta precargada">Tarjeta precargada</option><option value="Contado X afiliado">Contado X afiliado</option></select><label style="display:block;margin:10px 0 4px;font-weight:700">Comprobante (opcional)</label><input type="file" id="ngArchivo" accept="image/*,.pdf"><p style="margin-top:14px"><button class="btn primary" id="guardarNuevoGasto">Guardar</button></p></div></div><div id="modalComentarios" class="scrim" hidden><div class="panel"><button class="btn sm" id="cerrarComentarios">Cerrar</button><h2>Comentarios</h2><div id="comentariosBody"></div><textarea id="nuevoComentarioTexto" placeholder="Escribir un comentario..." style="width:100%;margin-top:10px;min-height:60px"></textarea><p style="margin-top:10px"><button class="btn primary" id="guardarComentario">Agregar comentario</button></p></div></div>
 <script>
 const state = { loginPaso: 'inicio', loginMail: '', busy: false, filtroEstado: '', filtroTexto: '', view: 'gastos', mes: '' };
 let D = null;
@@ -148,9 +149,49 @@ const c = await llamar('cargar', {}); D = c; render();
 finally{ state.busy = false; document.body.classList.remove('ocupado'); }
 }
 
+/* ---- Avisos al celular: solo en la version publicada fuera de Google, para Secretario General y Secretario de Hacienda ---- */
+const AVISOS = {"config": {"apiKey": "AIzaSyAU4qVEmJ-b2wJ4sZRmK66YY4Spofi3xDw", "authDomain": "sigunara-gastos.firebaseapp.com", "projectId": "sigunara-gastos", "storageBucket": "sigunara-gastos.firebasestorage.app", "messagingSenderId": "790377688311", "appId": "1:790377688311:web:a70e28249afac04f61f7f2", "measurementId": "G-VKCJJ2CBRX"}, "vapidKey": "BDpyxmzht-EgfU28gGueiqtMryXsmB7ATHhCx6IvOKY3q6do37pL3KgyP0DakY6mSJbZml__DfZLsXt7xLEsmaI"};
+const FIREBASE_VERSION = '10.12.2';
+function avisosDisponibles(){ return !!AVISOS && !!D && ['Secretario General','Secretario de Hacienda'].indexOf(D.usuario.rol) >= 0; }
+function avisosActivos(){ try{ return !!localStorage.getItem('gastos_aviso_token') && !!window.Notification && Notification.permission === 'granted'; }catch(e){ return false; } }
+function botonAvisos(){ if (!avisosDisponibles()) return ''; return `<button class="btn sm" data-act="avisos">${avisosActivos() ? 'Avisos: activados' : 'Activar avisos'}</button>`; }
+function cargarScript_(src){ return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); }); }
+async function tokenAvisos_(){
+if (!window.firebase) { await cargarScript_('https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/firebase-app-compat.js'); await cargarScript_('https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/firebase-messaging-compat.js'); }
+if (!firebase.apps.length) firebase.initializeApp(AVISOS.config);
+const reg = await navigator.serviceWorker.ready;
+return firebase.messaging().getToken({ vapidKey: AVISOS.vapidKey, serviceWorkerRegistration: reg });
+}
+async function activarAvisos(){
+try{
+if (!('serviceWorker' in navigator) || !('Notification' in window)) { toast('Este navegador no permite avisos. En iPhone: primero agrega la pagina a la pantalla de inicio (Compartir > Agregar a inicio) y abrila desde ese icono.', true); return; }
+const permiso = await Notification.requestPermission();
+if (permiso !== 'granted') { toast('No diste permiso para recibir avisos. Podes habilitarlo en los ajustes del navegador.', true); return; }
+const token = await tokenAvisos_();
+await llamar('registrarDispositivo', { token });
+localStorage.setItem('gastos_aviso_token', token);
+toast('Avisos activados en este dispositivo');
+render();
+}catch(e){ toast('No se pudieron activar los avisos: ' + e.message, true); }
+}
+async function desactivarAvisos(){
+try{
+const token = localStorage.getItem('gastos_aviso_token');
+if (token) await llamar('quitarDispositivo', { token });
+localStorage.removeItem('gastos_aviso_token');
+toast('Avisos desactivados en este dispositivo');
+render();
+}catch(e){ toast('No se pudieron desactivar los avisos: ' + e.message, true); }
+}
+async function refrescarAvisos(){
+if (!avisosDisponibles() || !avisosActivos()) return;
+try{ const token = await tokenAvisos_(); await llamar('registrarDispositivo', { token }); localStorage.setItem('gastos_aviso_token', token); }catch(e){}
+}
+
 function chipTipoDebito(v){
 if (v === 'Tarjeta precargada') return '<span class="chip tarjeta">Tarjeta precargada</span>';
 if (v === 'Transferencia') return '<span class="chip transferencia">Transferencia</span>';
+if (v === 'Contado X afiliado') return '<span class="chip contado">Contado X afiliado</span>';
 return '<span class="chip na">Sin definir</span>';
 }
 function comentariosChip(g){ const n = g.comentarios || 0; const cls = n > 0 ? 'chip pend' : 'chip na'; const txt = n > 0 ? (n + ' coment.') : 'Sin comentarios'; return `<button class="${cls}" style="cursor:pointer;border:0" data-ver-comentarios="${g.fila}">${txt}</button>`; }
@@ -172,13 +213,15 @@ function puedeCategoria(){ return D.usuario.rol === 'Contadora'; }
 
 const MOTIVOS = ['', 'Sin factura', 'Sin transferir', 'A la firma'];
 const FIRMANTES = ['', 'Secretario General', 'Secretario de Hacienda'];
-const TIPOS_COMPROBANTE = ['', 'Factura A', 'Factura B', 'Factura C', 'Ticket comun', 'Sin comprobante autorizado por comision', 'Sin clasificar'];
-const MEDIOS_PAGO = ['', 'Transferencia', 'Tarjeta precargada'];
+const CATEGORIAS = ['', 'Alojamiento', 'Comidas', 'Gastos administrativos', 'Honorarios profesionales', 'Posicionamiento sindical', 'Transporte y viaticos', 'Otros'];
+const MEDIOS_PAGO = ['', 'Transferencia', 'Tarjeta precargada', 'Contado X afiliado'];
+/* Si un gasto viejo tiene una categoria que no esta en la lista, se conserva como opcion para no perderla. */
+function opcionesCat(actual){ const lista = CATEGORIAS.slice(); if (actual && lista.indexOf(actual) < 0) lista.push(actual); return lista.map(c => `<option value="${esc(c)}"${c===actual?' selected':''}>${esc(c||'(sin categoria)')}</option>`).join(''); }
 
-function filaGasto(g){ const editaEstado = puedeEstado(); const editaCat = puedeCategoria(); const archivo = (g.archivo && !/^Mail/i.test(g.archivo)) ? `<button class="chip ok" style="cursor:pointer;border:0" data-ver-comprobante="${g.fila}">Con comprobante</button>` : '<span class="chip na">Sin comprobante</span>'; return `<tr data-fila="${g.fila}"><td>${editaEstado ? `<input class="mini editdato" data-campo="fecha" value="${esc(g.fecha)}" style="width:85px">` : esc(g.fecha)}</td><td>${editaEstado ? `<input class="mini editdato" data-campo="emisor" value="${esc(g.emisor)}" style="width:110px">` : esc(g.emisor)}</td><td>${editaEstado ? `<input class="mini editdato" data-campo="beneficiario" value="${esc(g.beneficiario)}" style="width:110px">` : esc(g.beneficiario)}</td><td>${editaCat ? `<input class="mini editcat" data-campo="categoria" value="${esc(g.categoria)}" style="width:100px">` : editaEstado ? `<input class="mini editdato" data-campo="categoria" value="${esc(g.categoria)}" style="width:100px">` : esc(g.categoria)}</td><td style="text-align:right">${editaEstado ? `<input class="mini editdato" data-campo="total" value="${esc(g.total)}" style="width:80px;text-align:right">` : esc(g.total)}</td><td>${archivo}</td><td>${editaEstado ? `<select class="mini editdato" data-campo="tipoComprobante" style="width:120px">${TIPOS_COMPROBANTE.map(t=>`<option value="${t}"${t===g.tipoComprobante?' selected':''}>${esc(t||'(sin clasificar)')}</option>`).join('')}</select>` : esc(g.tipoComprobante || 'Sin clasificar')}</td><td>${editaEstado ? `<select class="mini editdato" data-campo="tipoDebito">${MEDIOS_PAGO.map(m=>`<option value="${m}"${m===g.tipoDebito?' selected':''}>${esc(m||'(sin definir)')}</option>`).join('')}</select>` : chipTipoDebito(g.tipoDebito)}</td><td>${chipEstado(g)}</td><td>${editaEstado ? `<select class="mini editestado" data-campo="motivoPendiente">${MOTIVOS.map(m=>`<option value="${m}"${m===g.motivoPendiente?' selected':''}>${esc(m||'(sin motivo)')}</option>`).join('')}</select>` : esc(g.motivoPendiente)}</td><td>${editaEstado ? `<select class="mini editestado" data-campo="firmante">${FIRMANTES.map(f=>`<option value="${f}"${f===g.firmante?' selected':''}>${esc(f||'(sin asignar)')}</option>`).join('')}</select>` : esc(g.firmante)}</td><td>${editaEstado ? `<input class="mini editdato" data-campo="aclaracion" value="${esc(g.aclaracion)}" style="width:120px">` : esc(g.aclaracion)}</td><td>${editaCat ? `<input class="mini editcat" data-campo="observacionesContadora" value="${esc(g.observacionesContadora)}" style="width:120px">` : esc(g.observacionesContadora)}</td><td>${comentariosChip(g)}</td></tr>`; }
+function filaGasto(g){ const editaEstado = puedeEstado(); const editaCat = puedeCategoria(); const archivo = (g.archivo && !/^Mail/i.test(g.archivo)) ? `<button class="chip ok" style="cursor:pointer;border:0" data-ver-comprobante="${g.fila}">Con comprobante</button>` : '<span class="chip na">Sin comprobante</span>'; return `<tr data-fila="${g.fila}"><td>${editaEstado ? `<input class="mini editdato" data-campo="fecha" value="${esc(g.fecha)}" style="width:85px">` : esc(g.fecha)}</td><td>${editaEstado ? `<input class="mini editdato" data-campo="emisor" value="${esc(g.emisor)}" style="width:110px">` : esc(g.emisor)}</td><td>${editaEstado ? `<input class="mini editdato" data-campo="beneficiario" value="${esc(g.beneficiario)}" style="width:110px">` : esc(g.beneficiario)}</td><td>${editaCat ? `<select class="mini editcat" data-campo="categoria" style="width:150px">${opcionesCat(g.categoria)}</select>` : editaEstado ? `<select class="mini editdato" data-campo="categoria" style="width:150px">${opcionesCat(g.categoria)}</select>` : esc(g.categoria)}</td><td style="text-align:right">${editaEstado ? `<input class="mini editdato" data-campo="total" value="${esc(g.total)}" style="width:80px;text-align:right">` : esc(g.total)}</td><td>${archivo}</td><td>${editaEstado ? `<select class="mini editdato" data-campo="tipoDebito">${MEDIOS_PAGO.map(m=>`<option value="${m}"${m===g.tipoDebito?' selected':''}>${esc(m||'(sin definir)')}</option>`).join('')}</select>` : chipTipoDebito(g.tipoDebito)}</td><td>${chipEstado(g)}</td><td>${editaEstado ? `<select class="mini editestado" data-campo="motivoPendiente">${MOTIVOS.map(m=>`<option value="${m}"${m===g.motivoPendiente?' selected':''}>${esc(m||'(sin motivo)')}</option>`).join('')}</select>` : esc(g.motivoPendiente)}</td><td>${editaEstado ? `<select class="mini editestado" data-campo="firmante">${FIRMANTES.map(f=>`<option value="${f}"${f===g.firmante?' selected':''}>${esc(f||'(sin asignar)')}</option>`).join('')}</select>` : esc(g.firmante)}</td><td>${editaEstado ? `<input class="mini editdato" data-campo="aclaracion" value="${esc(g.aclaracion)}" style="width:120px">` : esc(g.aclaracion)}</td><td>${editaCat ? `<input class="mini editcat" data-campo="observacionesContadora" value="${esc(g.observacionesContadora)}" style="width:120px">` : esc(g.observacionesContadora)}</td><td>${comentariosChip(g)}</td></tr>`; }
 
 function vListado(){
-$('#who').innerHTML = `<span>${esc(D.usuario.nombre)} - ${esc(D.usuario.rol)}</span><button class="btn sm" data-act="salir">Salir</button>`;
+$('#who').innerHTML = `<span>${esc(D.usuario.nombre)} - ${esc(D.usuario.rol)}</span>${botonAvisos()}<button class="btn sm" data-act="salir">Salir</button>`;
 let gastos = (D.gastos || []).slice().reverse();
 if (state.filtroEstado) gastos = gastos.filter(g => g.estado === state.filtroEstado);
 if (state.filtroTexto) { const q = state.filtroTexto.toLowerCase(); gastos = gastos.filter(g => (g.emisor||'').toLowerCase().indexOf(q) >= 0 || (g.categoria||'').toLowerCase().indexOf(q) >= 0); }
@@ -188,7 +231,7 @@ $('#main').innerHTML = `<h1>Gastos y transferencias</h1>${puedeEstado() ? '<butt
 <select id="fEstado"><option value="">Todos los estados</option><option value="Solicitado"${state.filtroEstado==='Solicitado'?' selected':''}>Solicitado</option><option value="Transferido"${state.filtroEstado==='Transferido'?' selected':''}>Transferido</option></select>
 </div>
 <div style="overflow-x:auto"><table><thead><tr>
-<th>Fecha</th><th>Emisor</th><th>Categoria</th><th>Total</th><th>Comprobante</th><th>Tipo comprobante</th><th>Medio de pago</th><th>Estado</th><th>Motivo pendiente</th><th>Firmante</th><th>Observaciones contadora</th>
+<th>Fecha</th><th>Emisor</th><th>Categoria</th><th>Total</th><th>Comprobante</th><th>Medio de pago</th><th>Estado</th><th>Motivo pendiente</th><th>Firmante</th><th>Observaciones contadora</th>
 </tr></thead><tbody>${gastos.map(filaGasto).join('')}</tbody></table></div>`;
 }
 
@@ -201,7 +244,7 @@ if (!D) { vLogin(); return; }
 if (state.view === 'usuarios') vUsuarios(); else vListado();
 }
 function vListado(){
-$('#who').innerHTML = `<span>${esc(D.usuario.nombre)} - ${esc(D.usuario.rol)}</span>${navHtml()}<button class="btn sm" data-act="salir">Salir</button>`;
+$('#who').innerHTML = `<span>${esc(D.usuario.nombre)} - ${esc(D.usuario.rol)}</span>${navHtml()}${botonAvisos()}<button class="btn sm" data-act="salir">Salir</button>`;
 let todos = (D.gastos || []).slice().reverse();
 const clavesReales = [...new Set(todos.map(g => mesClave(g.fecha)))].filter(c => c !== 'sinfecha').sort().reverse();
 const meses = todos.some(g => mesClave(g.fecha) === 'sinfecha') ? clavesReales.concat(['sinfecha']) : clavesReales;
@@ -220,12 +263,12 @@ ${(sinComprobante || pendTransf) ? `<div class="aviso">Este mes: ${sinComprobant
 <select id="fEstado"><option value="">Todos los estados</option><option value="Solicitado"${state.filtroEstado==='Solicitado'?' selected':''}>Solicitado</option><option value="Transferido"${state.filtroEstado==='Transferido'?' selected':''}>Transferido</option></select>
 </div>
 <div style="overflow-x:auto"><table><thead><tr>
-<th>Fecha</th><th>Emisor</th><th>Reintegrar a</th><th>Categoria</th><th>Total</th><th>Comprobante</th><th>Tipo comprobante</th><th>Medio de pago</th><th>Estado</th><th>Motivo pendiente</th><th>Firmante</th><th>Comentarios del gasto</th><th>Observaciones contadora</th><th>Comentarios Junta</th>
+<th>Fecha</th><th>Emisor</th><th>Reintegrar a</th><th>Categoria</th><th>Total</th><th>Comprobante</th><th>Medio de pago</th><th>Estado</th><th>Motivo pendiente</th><th>Firmante</th><th>Comentarios del gasto</th><th>Observaciones contadora</th><th>Comentarios Junta</th>
 </tr></thead><tbody>${gastos.map(filaGasto).join('')}</tbody></table></div>`;
 }
 
 async function vUsuarios(){
-$('#who').innerHTML = `<span>${esc(D.usuario.nombre)} - ${esc(D.usuario.rol)}</span>${navHtml()}<button class="btn sm" data-act="salir">Salir</button>`;
+$('#who').innerHTML = `<span>${esc(D.usuario.nombre)} - ${esc(D.usuario.rol)}</span>${navHtml()}${botonAvisos()}<button class="btn sm" data-act="salir">Salir</button>`;
 if (!esAdmin()) { $('#main').innerHTML = '<p class="nota">No tenes permiso para ver esta seccion.</p>'; return; }
 $('#main').innerHTML = '<h1>Usuarios de la plataforma</h1><p class="nota">Cargando...</p>';
 try{ state.usuarios = await llamar('listarUsuarios', {}); }catch(e){ toast(e.message, true); state.usuarios = state.usuarios || []; }
@@ -264,6 +307,7 @@ document.addEventListener('click', e => {
 const login = e.target.closest('[data-login]');
 if (login) { state.loginPaso = login.dataset.login; render(); return; }
 const act = e.target.closest('[data-act]');
+if (act && act.dataset.act === 'avisos') { if (avisosActivos()) desactivarAvisos(); else activarAvisos(); return; }
 if (act && act.dataset.act === 'salir') { sesion(null); D = null; render(); return; }
 const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; render(); return; }
 const mesBtn = e.target.closest('[data-mes]'); if (mesBtn) { state.mes = mesBtn.dataset.mes; render(); return; }
@@ -279,11 +323,11 @@ document.addEventListener('change', e => { if (e.target.id === 'fEstado') { stat
 document.addEventListener('input', e => {
 if (e.target.id === 'fTexto') { state.filtroTexto = e.target.value; render(); $('#fTexto').focus(); $('#fTexto').setSelectionRange(999,999); }
 });
-document.addEventListener('click', e => { if (e.target.id === 'btnNuevoGasto') { $('#ngFecha').value = ''; $('#ngEmisor').value = ''; $('#ngCategoria').value = ''; $('#ngTotal').value = ''; $('#ngTipoDebito').value = ''; $('#ngTipoComprobante').value = ''; $('#ngArchivo').value = ''; $('#modalNuevoGasto').hidden = false; return; } if (e.target.id === 'cerrarNuevoGasto' || e.target.id === 'modalNuevoGasto') { $('#modalNuevoGasto').hidden = true; return; } if (e.target.id === 'guardarNuevoGasto') { const fecha = $('#ngFecha').value; const emisor = $('#ngEmisor').value.trim(); if (!fecha || !emisor) { toast('Completa fecha y emisor', true); return; } const datos = { fecha, emisor, categoria: $('#ngCategoria').value.trim(), total: $('#ngTotal').value, tipoDebito: $('#ngTipoDebito').value, tipoComprobante: $('#ngTipoComprobante').value }; const archivo = $('#ngArchivo').files[0]; const guardar = () => { accion('crearGastoManual', datos, 'Gasto agregado').then(r => { if (r) $('#modalNuevoGasto').hidden = true; }); }; if (archivo) { const lector = new FileReader(); lector.onload = () => { datos.archivoNombre = archivo.name; datos.archivoMime = archivo.type; datos.archivoBase64 = lector.result.split(',')[1]; guardar(); }; lector.readAsDataURL(archivo); } else guardar(); } if (e.target.dataset.verComentarios) { const fila = e.target.dataset.verComentarios;  action('obtenerComentarios', {fila: fila}).then(function(lista){ mostrarComentarios(fila, lista); }); return; } if (e.target.id === 'cerrarComentarios' || e.target.id === 'modalComentarios') { $('#modalComentarios').hidden = true; return; } if (e.target.id === 'guardarComentario') { var fila2 = $('#modalComentarios').dataset.fila; var texto = $('#nuevoComentarioTexto').value.trim(); if (!texto) return; action('agregarComentario', {fila: fila2, texto: texto}).then(function(){ action('obtenerComentarios', {fila: fila2}).then(function(lista){ mostrarComentarios(fila2, lista); }); }); } });
+document.addEventListener('click', e => { if (e.target.id === 'btnNuevoGasto') { $('#ngFecha').value = ''; $('#ngEmisor').value = ''; $('#ngCategoria').value = ''; $('#ngTotal').value = ''; $('#ngTipoDebito').value = ''; $('#ngArchivo').value = ''; $('#modalNuevoGasto').hidden = false; return; } if (e.target.id === 'cerrarNuevoGasto' || e.target.id === 'modalNuevoGasto') { $('#modalNuevoGasto').hidden = true; return; } if (e.target.id === 'guardarNuevoGasto') { const fecha = $('#ngFecha').value; const emisor = $('#ngEmisor').value.trim(); if (!fecha || !emisor) { toast('Completa fecha y emisor', true); return; } const datos = { fecha, emisor, categoria: $('#ngCategoria').value.trim(), total: $('#ngTotal').value, tipoDebito: $('#ngTipoDebito').value }; const archivo = $('#ngArchivo').files[0]; const guardar = () => { accion('crearGastoManual', datos, 'Gasto agregado').then(r => { if (r) $('#modalNuevoGasto').hidden = true; }); }; if (archivo) { const lector = new FileReader(); lector.onload = () => { datos.archivoNombre = archivo.name; datos.archivoMime = archivo.type; datos.archivoBase64 = lector.result.split(',')[1]; guardar(); }; lector.readAsDataURL(archivo); } else guardar(); } if (e.target.dataset.verComentarios) { const fila = e.target.dataset.verComentarios;  action('obtenerComentarios', {fila: fila}).then(function(lista){ mostrarComentarios(fila, lista); }); return; } if (e.target.id === 'cerrarComentarios' || e.target.id === 'modalComentarios') { $('#modalComentarios').hidden = true; return; } if (e.target.id === 'guardarComentario') { var fila2 = $('#modalComentarios').dataset.fila; var texto = $('#nuevoComentarioTexto').value.trim(); if (!texto) return; action('agregarComentario', {fila: fila2, texto: texto}).then(function(){ action('obtenerComentarios', {fila: fila2}).then(function(lista){ mostrarComentarios(fila2, lista); }); }); } });
 
 (function inicio(){
 const t = sesion();
-if (t) accion('cargar', {}).catch(() => render());
+if (t) accion('cargar', {}).then(() => refrescarAvisos()).catch(() => render());
 else render();
 })();
 </script>
