@@ -154,6 +154,11 @@ const AVISOS = {"config": {"apiKey": "AIzaSyAU4qVEmJ-b2wJ4sZRmK66YY4Spofi3xDw", 
 const FIREBASE_VERSION = '10.12.2';
 function avisosDisponibles(){ return !!AVISOS && !!D && ['Secretario General','Secretario de Hacienda'].indexOf(D.usuario.rol) >= 0; }
 function avisosActivos(){ try{ return !!localStorage.getItem('gastos_aviso_token') && !!window.Notification && Notification.permission === 'granted'; }catch(e){ return false; } }
+function cartelAvisos(){
+if (!avisosDisponibles() || avisosActivos()) return '';
+try{ if (localStorage.getItem('gastos_aviso_no') || (window.Notification && Notification.permission === 'denied')) return ''; }catch(e){}
+return '<div class="aviso">Recibi un aviso en este celular cuando entre un pedido de reintegro o haya gastos esperando tu firma. <button class="btn sm primary" data-act="avisos">Activar avisos</button> <button class="btn sm" data-act="avisosno">Ahora no</button></div>';
+}
 function botonAvisos(){ if (!avisosDisponibles()) return ''; return `<button class="btn sm" data-act="avisos">${avisosActivos() ? 'Avisos: activados' : 'Activar avisos'}</button>`; }
 function cargarScript_(src){ return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); }); }
 async function tokenAvisos_(){
@@ -257,7 +262,7 @@ const sinComprobante = delMes.filter(g => (!g.archivo || /^Mail/i.test(g.archivo
 const pendTransf = delMes.filter(g => g.estado === 'Solicitado').length;
 $('#main').innerHTML = `<h1>Gastos y transferencias</h1>${puedeEstado() ? '<button class="btn sm primary" id="btnNuevoGasto">+ Nuevo gasto</button>' : ''}
 <div class="meses">${meses.map(m => `<button class="btn sm mes-btn${m===state.mes?' activo':''}" data-mes="${esc(m)}">${esc(mesLabel(m))}</button>`).join('')}</div>
-${(sinComprobante || pendTransf) ? `<div class="aviso">Este mes: ${sinComprobante} gasto(s) sin comprobante · ${pendTransf} transferencia(s) pendiente(s)</div>` : '<div class="aviso ok">Este mes no tiene faltantes.</div>'}
+${cartelAvisos()}${(sinComprobante || pendTransf) ? `<div class="aviso">Este mes: ${sinComprobante} gasto(s) sin comprobante · ${pendTransf} transferencia(s) pendiente(s)</div>` : '<div class="aviso ok">Este mes no tiene faltantes.</div>'}
 <div class="filtros">
 <input id="fTexto" placeholder="Buscar por emisor o categoria..." value="${esc(state.filtroTexto)}">
 <select id="fEstado"><option value="">Todos los estados</option><option value="Solicitado"${state.filtroEstado==='Solicitado'?' selected':''}>Solicitado</option><option value="Transferido"${state.filtroEstado==='Transferido'?' selected':''}>Transferido</option></select>
@@ -307,6 +312,7 @@ document.addEventListener('click', e => {
 const login = e.target.closest('[data-login]');
 if (login) { state.loginPaso = login.dataset.login; render(); return; }
 const act = e.target.closest('[data-act]');
+if (act && act.dataset.act === 'avisosno') { try{ localStorage.setItem('gastos_aviso_no', '1'); }catch(e){} render(); return; }
 if (act && act.dataset.act === 'avisos') { if (avisosActivos()) desactivarAvisos(); else activarAvisos(); return; }
 if (act && act.dataset.act === 'salir') { sesion(null); D = null; render(); return; }
 const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; render(); return; }
