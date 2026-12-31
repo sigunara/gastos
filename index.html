@@ -69,6 +69,7 @@ table.resumen{width:auto;min-width:min(560px,100%);margin:12px 0 18px}
 table.resumen tr.total td{background:var(--lima);font-weight:800}
 td.num{text-align:right;white-space:nowrap}
 tr.definir td{background:#FFF27A !important}
+.extractos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
 </style>
 </head>
 <body>
@@ -256,7 +257,19 @@ const filas = c.movimientos.map(m => `<tr class="${/a definir/i.test(m.estado) ?
 $('#main').innerHTML = `<h1>Congreso Mundial de Guardaparques 2027</h1>
 <p class="nota">Ingresos y egresos del Congreso. Los saldos son solo de la plata del Congreso, no el saldo del banco.</p>
 <div style="overflow-x:auto"><table class="resumen"><thead><tr><th>Cuenta</th><th>Ingresos</th><th>Egresos</th><th>Saldo</th></tr></thead><tbody>${resumen}</tbody></table></div>
+<h2 style="font-size:15px;margin:0;color:var(--verde)">Extractos mensuales de Mercado Pago</h2>
+<div class="extractos">${(c.extractos || []).map(x => `<button class="btn sm" data-extracto="${esc(x.id)}">&#11015; ${esc(x.nombre.replace(/^Mercado Pago \d{4}-\d{2} |\.xlsx$/g, ''))}</button>`).join('') || '<span class="nota">Todavia no hay extractos cargados.</span>'}</div>
 <div style="overflow-x:auto"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Descripcion del movimiento</th><th>De quien / a quien</th><th>Ingreso</th><th>Egreso</th><th>Saldo Credicoop</th><th>Saldo Mercado Pago</th><th>Saldo total</th><th>Estado del dato</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+async function descargarExtracto(id){
+try{
+toast('Descargando...');
+const r = await llamar('descargarExtracto', { id });
+const bytes = Uint8Array.from(atob(r.base64), ch => ch.charCodeAt(0));
+const url = URL.createObjectURL(new Blob([bytes], { type: r.mime }));
+const a = document.createElement('a'); a.href = url; a.download = r.nombre; document.body.appendChild(a); a.click(); a.remove();
+setTimeout(() => URL.revokeObjectURL(url), 60000);
+}catch(e){ toast(e.message, true); }
 }
 async function cargarCongresoVista(){
 state.congreso = null; render();
@@ -338,6 +351,7 @@ const act = e.target.closest('[data-act]');
 if (act && act.dataset.act === 'avisosno') { try{ localStorage.setItem('gastos_aviso_no', '1'); }catch(e){} render(); return; }
 if (act && act.dataset.act === 'avisos') { if (avisosActivos()) desactivarAvisos(); else activarAvisos(); return; }
 if (act && act.dataset.act === 'salir') { sesion(null); D = null; state.view = 'gastos'; state.congreso = null; state.usuarios = null; state.loginMail = ''; render(); return; }
+const ext = e.target.closest('[data-extracto]'); if (ext) { descargarExtracto(ext.dataset.extracto); return; }
 const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; if (state.view === 'congreso') cargarCongresoVista(); else render(); return; }
 const mesBtn = e.target.closest('[data-mes]'); if (mesBtn) { state.mes = mesBtn.dataset.mes; render(); return; }
 const gUsuario = e.target.closest('[data-guardar-usuario]'); if (gUsuario) { const tr = gUsuario.closest('tr'); const i = Number(gUsuario.dataset.guardarUsuario); const u = state.usuarios[i]; const datos = { correo: u.correo, nombre: tr.querySelector('.u-nombre').value, rol: tr.querySelector('.u-rol').value, activo: tr.querySelector('.u-activo').checked, clave: tr.querySelector('.u-clave').value }; accion('guardarUsuario', datos, 'Guardado').then(lista => { state.usuarios = lista; renderUsuarios(); }); return; }
