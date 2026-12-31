@@ -69,7 +69,9 @@ table.resumen{width:auto;min-width:min(560px,100%);margin:12px 0 18px}
 table.resumen tr.total td{background:var(--lima);font-weight:800}
 td.num{text-align:right;white-space:nowrap}
 tr.definir td{background:#FFF27A !important}
-.extractos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.extractos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px;align-items:center}
+.extractos select{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--surface);min-width:220px}
+.orden{margin:0 0 8px}
 details.alta{margin:0 0 18px;max-width:560px}
 details.alta summary{cursor:pointer;font-weight:800;color:var(--verde)}
 details.alta form{margin-top:12px}
@@ -258,14 +260,25 @@ const c = soloCongreso() ? D.congreso : state.congreso;
 const puede = !soloCongreso() && puedeEstado();
 if (!c) { $('#main').innerHTML = '<h1>Congreso Mundial de Guardaparques 2027</h1><p class="nota">Cargando...</p>'; return; }
 const resumen = c.resumen.map((r,i) => `<tr class="${i === c.resumen.length-1 ? 'total' : ''}"><td>${esc(r[0])}</td><td class="num">${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td class="num">${esc(r[3])}</td></tr>`).join('');
-const filas = c.movimientos.map(m => `<tr class="${/a definir/i.test(m.estado) ? 'definir' : ''}"><td>${esc(m.fecha || 'Sin fecha')}</td><td>${esc(m.cuenta)}</td><td>${esc(m.descripcion)}${m.observaciones ? '<div class="nota">' + esc(m.observaciones) + '</div>' : ''}</td><td>${esc(m.quien)}</td><td class="num">${esc(m.ingreso)}</td><td class="num">${esc(m.egreso)}</td><td class="num">${esc(m.saldoCredicoop)}</td><td class="num">${esc(m.saldoMP)}</td><td class="num">${esc(m.saldoTotal)}</td><td>${esc(m.estado)}${puede && m.manual ? ` <button class="btn sm" data-borrar-mov="${m.fila}">Borrar</button>` : ''}</td></tr>`).join('');
+const filas = ordenarMovimientos(c.movimientos).map(m => `<tr class="${/a definir/i.test(m.estado) ? 'definir' : ''}"><td>${esc(m.fecha || 'Sin fecha')}</td><td>${esc(m.cuenta)}</td><td>${esc(m.descripcion)}${m.observaciones ? '<div class="nota">' + esc(m.observaciones) + '</div>' : ''}</td><td>${esc(m.quien)}</td><td class="num">${esc(m.ingreso)}</td><td class="num">${esc(m.egreso)}</td><td class="num">${esc(m.saldoCredicoop)}</td><td class="num">${esc(m.saldoMP)}</td><td class="num">${esc(m.saldoTotal)}</td><td>${esc(m.estado)}${puede && m.manual ? ` <button class="btn sm" data-borrar-mov="${m.fila}">Borrar</button>` : ''}</td></tr>`).join('');
 $('#main').innerHTML = `<h1>Congreso Mundial de Guardaparques 2027</h1>
 <p class="nota">Ingresos y egresos del Congreso. Los saldos son solo de la plata del Congreso, no el saldo del banco.</p>
 <div style="overflow-x:auto"><table class="resumen"><thead><tr><th>Cuenta</th><th>Ingresos</th><th>Egresos</th><th>Saldo</th></tr></thead><tbody>${resumen}</tbody></table></div>
 ${puede ? formMovimiento() : ''}
 <h2 style="font-size:15px;margin:0;color:var(--verde)">Extractos mensuales de Mercado Pago</h2>
-<div class="extractos">${(c.extractos || []).map(x => `<button class="btn sm" data-extracto="${esc(x.id)}">&#11015; ${esc(x.nombre.replace(/^Mercado Pago \d{4}-\d{2} |\.xlsx$/g, ''))}</button>`).join('') || '<span class="nota">Todavia no hay extractos cargados.</span>'}</div>
+<div class="extractos">${(c.extractos || []).length ? `<select id="selExtracto" aria-label="Mes del extracto">${c.extractos.slice().reverse().map(x => `<option value="${esc(x.id)}">${esc(nombreMes(x.nombre))}</option>`).join('')}</select><button class="btn" data-descargar-mes>&#11015; Descargar</button>` : '<span class="nota">Todavia no hay extractos cargados.</span>'}</div>
+<div class="orden"><button class="btn sm" data-orden>${textoOrden()}</button></div>
 <div style="overflow-x:auto"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Descripcion del movimiento</th><th>De quien / a quien</th><th>Ingreso</th><th>Egreso</th><th>Saldo Credicoop</th><th>Saldo Mercado Pago</th><th>Saldo total</th><th>Estado del dato</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+function ordenarMovimientos(lista){
+const clave = m => (m.fecha || '').split('/').reverse().join('');
+const orden = lista.slice().sort((a,b) => clave(a).localeCompare(clave(b)) || a.fila - b.fila);
+return state.viejosPrimero ? orden : orden.reverse();
+}
+function textoOrden(){ return '&#8645; Fecha: ' + (state.viejosPrimero ? 'm&aacute;s antiguos primero' : 'm&aacute;s recientes primero'); }
+function nombreMes(n){
+const m = n.match(/^Mercado Pago (\d{4})-\d{2} (\S+)\s*(.*?)\.xlsx$/);
+return m ? m[2] + ' ' + m[1] + (m[3] ? ' ' + m[3] : '') : n.replace(/\.xlsx$/, '');
 }
 function formMovimiento(){
 const h = new Date(); const hoy = h.getFullYear() + '-' + String(h.getMonth()+1).padStart(2,'0') + '-' + String(h.getDate()).padStart(2,'0');
@@ -383,7 +396,9 @@ if (act && act.dataset.act === 'avisosno') { try{ localStorage.setItem('gastos_a
 if (act && act.dataset.act === 'avisos') { if (avisosActivos()) desactivarAvisos(); else activarAvisos(); return; }
 if (act && act.dataset.act === 'salir') { sesion(null); D = null; state.view = 'gastos'; state.congreso = null; state.usuarios = null; state.loginMail = ''; render(); return; }
 const bm = e.target.closest('[data-borrar-mov]'); if (bm) { borrarMovimiento(Number(bm.dataset.borrarMov)); return; }
-const ext = e.target.closest('[data-extracto]'); if (ext) { descargarExtracto(ext.dataset.extracto); return; }
+if (e.target.closest('[data-descargar-mes]')) { descargarExtracto($('#selExtracto').value); return; }
+// Se invierten las filas ya dibujadas, para no borrar lo que se este escribiendo en el formulario.
+const bo = e.target.closest('[data-orden]'); if (bo) { state.viejosPrimero = !state.viejosPrimero; bo.innerHTML = textoOrden(); const cuerpo = bo.parentElement.nextElementSibling.querySelector('tbody'); cuerpo.append(...[...cuerpo.rows].reverse()); return; }
 const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; if (state.view === 'congreso') cargarCongresoVista(); else render(); return; }
 const mesBtn = e.target.closest('[data-mes]'); if (mesBtn) { state.mes = mesBtn.dataset.mes; render(); return; }
 const gUsuario = e.target.closest('[data-guardar-usuario]'); if (gUsuario) { const tr = gUsuario.closest('tr'); const i = Number(gUsuario.dataset.guardarUsuario); const u = state.usuarios[i]; const datos = { correo: u.correo, nombre: tr.querySelector('.u-nombre').value, rol: tr.querySelector('.u-rol').value, activo: tr.querySelector('.u-activo').checked, clave: tr.querySelector('.u-clave').value }; accion('guardarUsuario', datos, 'Guardado').then(lista => { state.usuarios = lista; renderUsuarios(); }); return; }
