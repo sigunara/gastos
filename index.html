@@ -70,6 +70,10 @@ table.resumen tr.total td{background:var(--lima);font-weight:800}
 td.num{text-align:right;white-space:nowrap}
 tr.definir td{background:#FFF27A !important}
 .extractos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+details.alta{margin:0 0 18px;max-width:560px}
+details.alta summary{cursor:pointer;font-weight:800;color:var(--verde)}
+details.alta form{margin-top:12px}
+details.alta label{display:grid;gap:3px;font-weight:700;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -251,15 +255,41 @@ function soloCongreso(){ return D.usuario.rol === 'Solo Congreso'; }
 function vCongreso(){
 $('#who').innerHTML = `<span>${esc(D.usuario.nombre)}${soloCongreso() ? '' : ' - ' + esc(D.usuario.rol)}</span>${soloCongreso() ? '' : navHtml() + botonAvisos()}<button class="btn sm" data-act="salir">Salir</button>`;
 const c = soloCongreso() ? D.congreso : state.congreso;
+const puede = !soloCongreso() && puedeEstado();
 if (!c) { $('#main').innerHTML = '<h1>Congreso Mundial de Guardaparques 2027</h1><p class="nota">Cargando...</p>'; return; }
 const resumen = c.resumen.map((r,i) => `<tr class="${i === c.resumen.length-1 ? 'total' : ''}"><td>${esc(r[0])}</td><td class="num">${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td class="num">${esc(r[3])}</td></tr>`).join('');
-const filas = c.movimientos.map(m => `<tr class="${/a definir/i.test(m.estado) ? 'definir' : ''}"><td>${esc(m.fecha || 'Sin fecha')}</td><td>${esc(m.cuenta)}</td><td>${esc(m.descripcion)}${m.observaciones ? '<div class="nota">' + esc(m.observaciones) + '</div>' : ''}</td><td>${esc(m.quien)}</td><td class="num">${esc(m.ingreso)}</td><td class="num">${esc(m.egreso)}</td><td class="num">${esc(m.saldoCredicoop)}</td><td class="num">${esc(m.saldoMP)}</td><td class="num">${esc(m.saldoTotal)}</td><td>${esc(m.estado)}</td></tr>`).join('');
+const filas = c.movimientos.map(m => `<tr class="${/a definir/i.test(m.estado) ? 'definir' : ''}"><td>${esc(m.fecha || 'Sin fecha')}</td><td>${esc(m.cuenta)}</td><td>${esc(m.descripcion)}${m.observaciones ? '<div class="nota">' + esc(m.observaciones) + '</div>' : ''}</td><td>${esc(m.quien)}</td><td class="num">${esc(m.ingreso)}</td><td class="num">${esc(m.egreso)}</td><td class="num">${esc(m.saldoCredicoop)}</td><td class="num">${esc(m.saldoMP)}</td><td class="num">${esc(m.saldoTotal)}</td><td>${esc(m.estado)}${puede && m.manual ? ` <button class="btn sm" data-borrar-mov="${m.fila}">Borrar</button>` : ''}</td></tr>`).join('');
 $('#main').innerHTML = `<h1>Congreso Mundial de Guardaparques 2027</h1>
 <p class="nota">Ingresos y egresos del Congreso. Los saldos son solo de la plata del Congreso, no el saldo del banco.</p>
 <div style="overflow-x:auto"><table class="resumen"><thead><tr><th>Cuenta</th><th>Ingresos</th><th>Egresos</th><th>Saldo</th></tr></thead><tbody>${resumen}</tbody></table></div>
+${puede ? formMovimiento() : ''}
 <h2 style="font-size:15px;margin:0;color:var(--verde)">Extractos mensuales de Mercado Pago</h2>
 <div class="extractos">${(c.extractos || []).map(x => `<button class="btn sm" data-extracto="${esc(x.id)}">&#11015; ${esc(x.nombre.replace(/^Mercado Pago \d{4}-\d{2} |\.xlsx$/g, ''))}</button>`).join('') || '<span class="nota">Todavia no hay extractos cargados.</span>'}</div>
 <div style="overflow-x:auto"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Descripcion del movimiento</th><th>De quien / a quien</th><th>Ingreso</th><th>Egreso</th><th>Saldo Credicoop</th><th>Saldo Mercado Pago</th><th>Saldo total</th><th>Estado del dato</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+function formMovimiento(){
+const h = new Date(); const hoy = h.getFullYear() + '-' + String(h.getMonth()+1).padStart(2,'0') + '-' + String(h.getDate()).padStart(2,'0');
+return `<details class="card alta"><summary>+ Agregar un ingreso o egreso</summary><form id="fCongreso" class="apilado">
+<label>Fecha<input type="date" name="fecha" value="${hoy}" required></label>
+<label>Cuenta<select name="cuenta"><option>Mercado Pago</option><option>Credicoop</option></select></label>
+<label>Tipo<select name="tipo"><option>Ingreso</option><option>Egreso</option></select></label>
+<label>Importe en pesos<input type="number" name="monto" min="0.01" step="0.01" inputmode="decimal" required></label>
+<label>Descripcion del movimiento<input type="text" name="descripcion" maxlength="300" required></label>
+<label>De quien / a quien<input type="text" name="quien" maxlength="300"></label>
+<label>Nro. de operacion (opcional)<input type="text" name="operacion" maxlength="60"></label>
+<button class="btn primary" type="submit">Guardar movimiento</button></form></details>`;
+}
+async function guardarMovimiento(form){
+const datos = Object.fromEntries(new FormData(form).entries());
+const boton = form.querySelector('button[type=submit]'); boton.disabled = true;
+try{ const r = await llamar('agregarMovCongreso', datos); state.congreso = r.congreso; render(); toast('Movimiento guardado'); }
+catch(e){ boton.disabled = false; toast(e.message, true); }
+}
+async function borrarMovimiento(fila){
+const m = state.congreso.movimientos.find(x => x.fila === fila);
+if (!m || !confirm('Borrar "' + m.descripcion + '" (' + (m.ingreso || m.egreso) + ')?')) return;
+try{ const r = await llamar('borrarMovCongreso', { fila, descripcion: m.descripcion }); state.congreso = r.congreso; render(); toast('Movimiento borrado'); }
+catch(e){ toast(e.message, true); }
 }
 async function descargarExtracto(id){
 try{
@@ -340,7 +370,8 @@ ${lista.map((u,i) => `<tr data-i="${i}">
 
 document.addEventListener('submit', e => {
 e.preventDefault();
-if (e.target.id === 'fLogin') ingresar('ingresar', { email: $('#lMail').value, clave: $('#lClave').value });
+if (e.target.id === 'fCongreso') guardarMovimiento(e.target);
+else if (e.target.id === 'fLogin') ingresar('ingresar', { email: $('#lMail').value, clave: $('#lClave').value });
 else if (e.target.id === 'fRecup') { state.loginMail = $('#lMail').value; accion('pedirCodigo', { email: state.loginMail }).then(r => { state.loginPaso = 'nueva'; render(); toast(r.mensaje); }).catch(()=>{}); }
 else if (e.target.id === 'fNueva') ingresar('crearClave', { email: state.loginMail, codigo: $('#lCodigo').value, clave: $('#lClave1').value });
 });
@@ -351,6 +382,7 @@ const act = e.target.closest('[data-act]');
 if (act && act.dataset.act === 'avisosno') { try{ localStorage.setItem('gastos_aviso_no', '1'); }catch(e){} render(); return; }
 if (act && act.dataset.act === 'avisos') { if (avisosActivos()) desactivarAvisos(); else activarAvisos(); return; }
 if (act && act.dataset.act === 'salir') { sesion(null); D = null; state.view = 'gastos'; state.congreso = null; state.usuarios = null; state.loginMail = ''; render(); return; }
+const bm = e.target.closest('[data-borrar-mov]'); if (bm) { borrarMovimiento(Number(bm.dataset.borrarMov)); return; }
 const ext = e.target.closest('[data-extracto]'); if (ext) { descargarExtracto(ext.dataset.extracto); return; }
 const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; if (state.view === 'congreso') cargarCongresoVista(); else render(); return; }
 const mesBtn = e.target.closest('[data-mes]'); if (mesBtn) { state.mes = mesBtn.dataset.mes; render(); return; }
