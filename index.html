@@ -65,6 +65,10 @@ select.mini{padding:3px 4px;font-size:12px;border:1px solid var(--line);border-r
 .panel{background:var(--surface);border-radius:10px;padding:16px;max-width:90vw;max-height:90vh;overflow:auto;width:700px}
 .panel iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:8px;margin-top:10px}
 .panel img{max-width:100%;margin-top:10px}
+table.resumen{width:auto;min-width:min(560px,100%);margin:12px 0 18px}
+table.resumen tr.total td{background:var(--lima);font-weight:800}
+td.num{text-align:right;white-space:nowrap}
+tr.definir td{background:#FFF27A !important}
 </style>
 </head>
 <body>
@@ -111,7 +115,7 @@ async function accion(action, data, msg){
 if (state.busy) { document.title = 'BUSY-BLOCKED'; return; }
 try{
 const r = await llamar(action, data);
-if (r && r.gastos) D = r; else if (r && r.datos) { D = r.datos; }
+if (r && (r.gastos || r.congreso)) D = r; else if (r && r.datos) { D = r.datos; }
 render();
 if (msg) toast(msg);
 return r;
@@ -130,8 +134,8 @@ else if (p === 'nueva') cuerpo = `<h2>Crea tu contrasena</h2><p class="nota">Rev
 <form id="fNueva" class="apilado">${campo('lCodigo','text','Codigo de 6 numeros','inputmode="numeric" maxlength="6"')}
 ${campo('lClave1','password','Contrasena nueva (minimo 8 caracteres)','minlength="8"')}
 <button class="btn primary">Guardar contrasena y entrar</button></form>`;
-else cuerpo = `<p class="nota">Ingresa con tu correo y tu contrasena.</p>
-<form id="fLogin" class="apilado">${campo('lMail','email','tu correo',`value="${m}"`)}${campo('lClave','password','tu contrasena','')}
+else cuerpo = `<p class="nota">Ingresa con tu correo (o usuario) y tu contrasena.</p>
+<form id="fLogin" class="apilado">${campo('lMail','text','tu correo o usuario',`value="${m}" autocapitalize="none" autocomplete="username"`)}${campo('lClave','password','tu contrasena','')}
 <button class="btn primary">Entrar</button></form>
 <button class="linkbtn" data-login="recuperar">Primera vez / Olvide mi contrasena</button>`;
 $('#main').innerHTML = `<div class="login"><div class="card"><h1>Gestion de Gastos SIGUNARA</h1>${cuerpo}
@@ -241,11 +245,28 @@ $('#main').innerHTML = `<h1>Gastos y transferencias</h1>${puedeEstado() ? '<butt
 }
 
 function esAdmin(){ return D.usuario.rol === 'Secretario General' || D.usuario.rol === 'Secretario de Hacienda'; }
-function navHtml(){ return esAdmin() ? `<button class="btn sm" data-nav="gastos">Gastos</button><button class="btn sm" data-nav="usuarios">Usuarios</button>` : ''; }
+function navHtml(){ return `<button class="btn sm" data-nav="gastos">Gastos</button><button class="btn sm" data-nav="congreso">Congreso</button>${esAdmin() ? '<button class="btn sm" data-nav="usuarios">Usuarios</button>' : ''}`; }
+function soloCongreso(){ return D.usuario.rol === 'Solo Congreso'; }
+function vCongreso(){
+$('#who').innerHTML = `<span>${esc(D.usuario.nombre)}${soloCongreso() ? '' : ' - ' + esc(D.usuario.rol)}</span>${soloCongreso() ? '' : navHtml() + botonAvisos()}<button class="btn sm" data-act="salir">Salir</button>`;
+const c = soloCongreso() ? D.congreso : state.congreso;
+if (!c) { $('#main').innerHTML = '<h1>Congreso Mundial de Guardaparques 2027</h1><p class="nota">Cargando...</p>'; return; }
+const resumen = c.resumen.map((r,i) => `<tr class="${i === c.resumen.length-1 ? 'total' : ''}"><td>${esc(r[0])}</td><td class="num">${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td class="num">${esc(r[3])}</td></tr>`).join('');
+const filas = c.movimientos.map(m => `<tr class="${/a definir/i.test(m.estado) ? 'definir' : ''}"><td>${esc(m.fecha || 'Sin fecha')}</td><td>${esc(m.cuenta)}</td><td>${esc(m.descripcion)}${m.observaciones ? '<div class="nota">' + esc(m.observaciones) + '</div>' : ''}</td><td>${esc(m.quien)}</td><td class="num">${esc(m.ingreso)}</td><td class="num">${esc(m.egreso)}</td><td class="num">${esc(m.saldoCredicoop)}</td><td class="num">${esc(m.saldoMP)}</td><td class="num">${esc(m.saldoTotal)}</td><td>${esc(m.estado)}</td></tr>`).join('');
+$('#main').innerHTML = `<h1>Congreso Mundial de Guardaparques 2027</h1>
+<p class="nota">Ingresos y egresos del Congreso. Los saldos son solo de la plata del Congreso, no el saldo del banco.</p>
+<div style="overflow-x:auto"><table class="resumen"><thead><tr><th>Cuenta</th><th>Ingresos</th><th>Egresos</th><th>Saldo</th></tr></thead><tbody>${resumen}</tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Descripcion del movimiento</th><th>De quien / a quien</th><th>Ingreso</th><th>Egreso</th><th>Saldo Credicoop</th><th>Saldo Mercado Pago</th><th>Saldo total</th><th>Estado del dato</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+async function cargarCongresoVista(){
+state.congreso = null; render();
+try{ const r = await llamar('verCongreso', {}); state.congreso = r.congreso; render(); }catch(e){ toast(e.message, true); }
+}
 function mesClave(f){ const p = String(f||'').split('/'); return p.length===3 ? p[2]+'-'+p[1] : 'sinfecha'; }
 function mesLabel(c){ if (c==='sinfecha') return 'Sin fecha'; const [y,m] = c.split('-'); const N=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']; return N[Number(m)-1]+' '+y; }
 function render(){
 if (!D) { vLogin(); return; }
+if (soloCongreso() || state.view === 'congreso') { vCongreso(); return; }
 if (state.view === 'usuarios') vUsuarios(); else vListado();
 }
 function vListado(){
@@ -280,16 +301,17 @@ try{ state.usuarios = await llamar('listarUsuarios', {}); }catch(e){ toast(e.mes
 renderUsuarios();
 }
 function renderUsuarios(){
-const ROLES_PLAT = ['Secretario General','Secretario de Hacienda','Contadora','Junta revisora'];
+const ROLES_PLAT = ['Secretario General','Secretario de Hacienda','Contadora','Junta revisora','Solo Congreso'];
 const lista = state.usuarios || [];
 $('#main').innerHTML = `<h1>Usuarios de la plataforma</h1>
 <p class="nota">Solo Secretario General y Secretario de Hacienda pueden ver y editar esta lista.</p>
-<div style="overflow-x:auto"><table><thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Activo</th><th></th></tr></thead><tbody>
+<div style="overflow-x:auto"><table><thead><tr><th>Correo o usuario</th><th>Nombre</th><th>Rol</th><th>Activo</th><th>Contrasena (solo rol Solo Congreso)</th><th></th></tr></thead><tbody>
 ${lista.map((u,i) => `<tr data-i="${i}">
 <td>${esc(u.correo)}</td>
 <td><input class="mini u-nombre" value="${esc(u.nombre)}"></td>
 <td><select class="mini u-rol">${ROLES_PLAT.map(r => `<option value="${esc(r)}"${r===u.rol?' selected':''}>${esc(r)}</option>`).join('')}</select></td>
 <td><input type="checkbox" class="u-activo" ${u.activo?'checked':''}></td>
+<td><input type="password" class="mini u-clave" placeholder="sin cambios" autocomplete="new-password"></td>
 <td><button class="btn sm" data-guardar-usuario="${i}">Guardar</button></td>
 </tr>`).join('')}
 <tr>
@@ -297,6 +319,7 @@ ${lista.map((u,i) => `<tr data-i="${i}">
 <td><input id="nNombre" class="mini" placeholder="Nombre"></td>
 <td><select id="nRol" class="mini">${ROLES_PLAT.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></td>
 <td><input type="checkbox" id="nActivo" checked></td>
+<td><input type="password" id="nClave" class="mini" autocomplete="new-password"></td>
 <td><button class="btn sm primary" id="btnNuevoUsuario">Agregar</button></td>
 </tr>
 </tbody></table></div>`;
@@ -314,11 +337,11 @@ if (login) { state.loginPaso = login.dataset.login; render(); return; }
 const act = e.target.closest('[data-act]');
 if (act && act.dataset.act === 'avisosno') { try{ localStorage.setItem('gastos_aviso_no', '1'); }catch(e){} render(); return; }
 if (act && act.dataset.act === 'avisos') { if (avisosActivos()) desactivarAvisos(); else activarAvisos(); return; }
-if (act && act.dataset.act === 'salir') { sesion(null); D = null; render(); return; }
-const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; render(); return; }
+if (act && act.dataset.act === 'salir') { sesion(null); D = null; state.view = 'gastos'; state.congreso = null; state.usuarios = null; state.loginMail = ''; render(); return; }
+const nav = e.target.closest('[data-nav]'); if (nav) { state.view = nav.dataset.nav; if (state.view === 'congreso') cargarCongresoVista(); else render(); return; }
 const mesBtn = e.target.closest('[data-mes]'); if (mesBtn) { state.mes = mesBtn.dataset.mes; render(); return; }
-const gUsuario = e.target.closest('[data-guardar-usuario]'); if (gUsuario) { const tr = gUsuario.closest('tr'); const i = Number(gUsuario.dataset.guardarUsuario); const u = state.usuarios[i]; const datos = { correo: u.correo, nombre: tr.querySelector('.u-nombre').value, rol: tr.querySelector('.u-rol').value, activo: tr.querySelector('.u-activo').checked }; accion('guardarUsuario', datos, 'Guardado').then(lista => { state.usuarios = lista; renderUsuarios(); }); return; }
-if (e.target.id === 'btnNuevoUsuario') { const datos = { correo: $('#nCorreo').value, nombre: $('#nNombre').value, rol: $('#nRol').value, activo: $('#nActivo').checked }; if (!datos.correo) { toast('Falta el correo.', true); return; } accion('guardarUsuario', datos, 'Usuario agregado').then(lista => { state.usuarios = lista; renderUsuarios(); }); return; }
+const gUsuario = e.target.closest('[data-guardar-usuario]'); if (gUsuario) { const tr = gUsuario.closest('tr'); const i = Number(gUsuario.dataset.guardarUsuario); const u = state.usuarios[i]; const datos = { correo: u.correo, nombre: tr.querySelector('.u-nombre').value, rol: tr.querySelector('.u-rol').value, activo: tr.querySelector('.u-activo').checked, clave: tr.querySelector('.u-clave').value }; accion('guardarUsuario', datos, 'Guardado').then(lista => { state.usuarios = lista; renderUsuarios(); }); return; }
+if (e.target.id === 'btnNuevoUsuario') { const datos = { correo: $('#nCorreo').value, nombre: $('#nNombre').value, rol: $('#nRol').value, activo: $('#nActivo').checked, clave: $('#nClave').value }; if (!datos.correo) { toast('Falta el correo.', true); return; } accion('guardarUsuario', datos, 'Usuario agregado').then(lista => { state.usuarios = lista; renderUsuarios(); }); return; }
 const verComp = e.target.closest('[data-ver-comprobante]'); if (verComp) { const fila = Number(verComp.dataset.verComprobante); accion('obtenerComprobante', { fila }).then(r => { if (!r) return; const esImg = /\.(jpg|jpeg|png|gif|webp)$/i.test(r.nombre); const cuerpo = esImg ? `<img src="${r.verUrl.replace('/preview','/view')}">` : `<iframe src="${r.verUrl}"></iframe>`; $('#comprobanteBody').innerHTML = `<h2>${esc(r.nombre)}</h2>${cuerpo}<p><a class="btn sm primary" href="${r.descargarUrl}" target="_blank">Descargar</a></p>`; $('#modalComprobante').hidden = false; }); return; }
 if (e.target.id === 'cerrarComprobante' || e.target.id === 'modalComprobante') {
 $('#modalComprobante').hidden = true; $('#comprobanteBody').innerHTML = '';
